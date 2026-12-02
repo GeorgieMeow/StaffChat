@@ -2,6 +2,7 @@ package com.github.GeorgieMeow.staffChat;
 
 import io.papermc.paper.event.player.AsyncChatEvent;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -20,7 +21,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
 public class StaffChatCommand implements CommandExecutor, Listener, TabCompleter {
     private static final Map<UUID, Boolean> staffChat = new HashMap<>();
     static StaffChat plugin = JavaPlugin.getPlugin(StaffChat.class);
@@ -29,28 +29,21 @@ public class StaffChatCommand implements CommandExecutor, Listener, TabCompleter
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String @NotNull [] args) {
         if (sender instanceof Player player) {
             if (sender.hasPermission("StaffChat.isStaff")) {
-
                 boolean inStaffChat = staffChat.getOrDefault(player.getUniqueId(), false);
-
                 if(args.length == 1){
-                    if (args[0].equalsIgnoreCase("togglechat")) {
-                        if (!inStaffChat) {
-                            staffChat.put(player.getUniqueId(), true);
-                            sender.sendMessage(LegacyComponentSerializer.legacy('&').deserialize(prefix + plugin.getConfig().getString("messages.toggle-on", "&aStaff chat enabled.")));
 
-                        } else {
-                            staffChat.put(player.getUniqueId(), false);
-                            sender.sendMessage(LegacyComponentSerializer.legacy('&').deserialize(prefix + plugin.getConfig().getString("messages.toggle-off", "&cStaff chat disabled.")));
-                        }
-                        return true;
-
-                    } else {
                         sendStaffMessage(player, args[0]);
                         return true;
-                    }
-
                 }else{
-                    return false;
+                    if (!inStaffChat) {
+                        staffChat.put(player.getUniqueId(), true);
+                        sender.sendMessage(LegacyComponentSerializer.legacy('&').deserialize(prefix + plugin.getConfig().getString("messages.toggle-on", "&aStaff chat enabled.")));
+
+                    } else {
+                        staffChat.put(player.getUniqueId(), false);
+                        sender.sendMessage(LegacyComponentSerializer.legacy('&').deserialize(prefix + plugin.getConfig().getString("messages.toggle-off", "&cStaff chat disabled.")));
+                    }
+                    return true;
                 }
             } else {
                 sender.sendMessage(plugin.getConfig().getString("messages.no-permission", "You don't have permission to run this command!"));
@@ -66,11 +59,10 @@ public class StaffChatCommand implements CommandExecutor, Listener, TabCompleter
     @EventHandler
     public void onPlayerChat(AsyncChatEvent event) {
         Player player = event.getPlayer();
-        boolean inStaffChannel = staffChat.getOrDefault(player.getUniqueId(), false);
+        boolean inStaffChat = staffChat.getOrDefault(player.getUniqueId(), false);
 
-        if (inStaffChannel) {
-            event.setCancelled(true);
-            sendStaffMessage(event.getPlayer(), net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(event.message()));
+        if (inStaffChat) {
+            sendStaffMessage(event.getPlayer(), PlainTextComponentSerializer.plainText().serialize(event.message()));
         }
     }
 
@@ -78,12 +70,10 @@ public class StaffChatCommand implements CommandExecutor, Listener, TabCompleter
 
         String format = prefix + plugin.getConfig().getString("format", "&b%player%&7: &f%message%");
         // Replace placeholders with the actual sender name and message
-        String formatted = format.replace("%player%", sender.getName()).replace("%message%", message);
+        String formatted = format.replace("%prefix%", plugin.getPlayerPrefix(sender)).replace("%player%", sender.getName()).replace("%message%", message);
         boolean inStaffChannel = staffChat.getOrDefault(sender.getUniqueId(), false);
         if(!inStaffChannel) {
-            if(format.contains("%prefix%")){
-                formatted = format.replace("%prefix%",plugin.getPlayerPrefix(sender));
-            }
+
             sender.sendMessage(LegacyComponentSerializer.legacy('&').deserialize(formatted));
         }
 
@@ -91,9 +81,7 @@ public class StaffChatCommand implements CommandExecutor, Listener, TabCompleter
             if(player.hasPermission("StaffChat.isStaff")) {
                 inStaffChannel = staffChat.getOrDefault(player.getUniqueId(), false);
                 if (inStaffChannel) {
-                    if(format.contains("%prefix%")){
-                        formatted = format.replace("%prefix%",plugin.getPlayerPrefix(player));
-                    }
+
                     player.sendMessage(LegacyComponentSerializer.legacy('&').deserialize(formatted));
                 }
             }
@@ -107,6 +95,7 @@ public class StaffChatCommand implements CommandExecutor, Listener, TabCompleter
 
             if (args.length == 1) {
                 suggestions.add("[Message]");
+                suggestions.add("togglestaffchat");
                 suggestions.add("togglechat");
             }
             return suggestions;
